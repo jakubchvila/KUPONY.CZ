@@ -1,0 +1,16 @@
+{
+  "summary": "Frontend-only visual verification for iteration 5 product/image swaps. Both renamed products show correct titles AND correct matching imagery: Niceboy card displays 'Niceboy HIVE Pins 3 sluchátka -30 %' with a wireless earbuds image (photo-1590658268037-6bf12165a8df, naturalWidth 1200, loaded). Footshop card displays 'Adidas Originals mikina -30 %' with a grey hoodie/sweatshirt image (photo-1556821840-3a63f95609a7, naturalWidth 1200, loaded) — visually confirmed in screenshot as a person wearing a grey hooded sweatshirt. All 15 coupon card images on homepage load successfully (0 broken). Title↔image consistency restored.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Homepage loads and renders 15 coupon cards (16 total imgs incl. hero)",
+    "Elektronika filter shows Niceboy card with title 'Niceboy HIVE Pins 3 sluchátka -30 %' and earbuds image (photo-1590658268037-6bf12165a8df) — visually matches sluchátka",
+    "Móda filter shows Footshop card with title 'Adidas Originals mikina -30 %' and grey hoodie image (photo-1556821840-3a63f95609a7) — visually matches mikina",
+    "All 15 coupon card images loaded (loaded=15, broken=0)",
+    "Hero panel also rotated to Niceboy HIVE Pins 3 with earbuds image"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "not tested (skipped per request)", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}
