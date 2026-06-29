@@ -1,0 +1,34 @@
+{
+  "summary": "First-finish smoke test of Kupóny.cz consumer coupon marketplace. All 10 backend endpoints verified via curl against public URL, and the full frontend user journey (browse, filter, search, QR reveal, copy, register, save, my coupons, ProtectedRoute redirect, login) verified via Playwright. Everything works end-to-end.",
+  "tested_scope": ["backend", "frontend", "auth", "integration"],
+  "passed": [
+    "GET /api/coupons returns 12 seeded coupons with all required fields (id, title, merchant, category, discount_percent, code, expires_at, image_url, etc.)",
+    "GET /api/coupons?category=Jídlo returns 2 Jídlo coupons",
+    "GET /api/coupons?search=káva returns 1 matching coupon ('Káva a dezert za 99 Kč')",
+    "GET /api/coupons/{id} returns single coupon (BISTRO30)",
+    "POST /api/auth/register creates user, sets httpOnly access_token + refresh_token cookies, returns user object",
+    "POST /api/auth/login with admin@kupony.cz/admin123 returns role=admin and sets both cookies",
+    "GET /api/auth/me with cookie returns the authenticated user",
+    "POST /api/coupons/{id}/save returns {ok:true} when auth; returns 401 'Nepřihlášen' without auth",
+    "GET /api/me/saved-coupons returns list with the saved coupon (count=1)",
+    "DELETE /api/coupons/{id}/save returns {ok:true}",
+    "POST /api/auth/logout returns {ok:true}",
+    "Marketplace homepage loads, coupons-grid shows 12 cards",
+    "Category chip data-testid='category-filter-Jídlo' filters to 2 cards",
+    "Search input + search-btn for 'káva' filters to 1 card",
+    "Coupon detail page /kupon/{id} shows reveal-qr-btn; after click QR reveals and copy-code-btn is interactive",
+    "Registration flow at /registrace logs the user in (lands on / with user menu/Moje kupóny visible)",
+    "Login flow at /prihlaseni with the just-created user redirects to /moje-kupony",
+    "Authenticated save-toggle on marketplace persists; /moje-kupony shows 1 saved coupon",
+    "ProtectedRoute: after clearing cookies, /moje-kupony redirects to /prihlaseni"
+  ],
+  "failed": [],
+  "action_items": [],
+  "notes": [
+    "data-testid='copy-code-btn' is present in the DOM both before and after reveal (likely behind blur overlay). Functional spec is satisfied since copy is only triggered after reveal in the UI, but if strict 'only rendered after reveal' is desired this is a minor UX nit, not a blocker.",
+    "Background 401s in console come from /api/auth/me before login, which is expected behavior."
+  ],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}
