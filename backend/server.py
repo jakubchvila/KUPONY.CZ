@@ -99,6 +99,8 @@ class UserOut(BaseModel):
     email: str
     name: str
     role: str = "user"
+    is_vip: bool = False
+    shared_count: int = 0
 
 class Coupon(BaseModel):
     id: str = Field(default_factory=lambda: str(uuid.uuid4()))
@@ -117,6 +119,30 @@ class Coupon(BaseModel):
 
 class CouponOut(Coupon):
     is_saved: bool = False
+    is_redeemed: bool = False
+    redeemed_at: Optional[str] = None
+    vip_bonus_applied: bool = False
+    effective_discount_percent: int = 0
+    effective_discounted_price: Optional[float] = None
+
+
+VIP_BONUS = 10
+VIP_DISCOUNT_CAP = 90
+
+
+def apply_vip(coupon_dict: dict, is_vip: bool) -> dict:
+    base = coupon_dict["discount_percent"]
+    if is_vip:
+        effective = min(base + VIP_BONUS, VIP_DISCOUNT_CAP)
+    else:
+        effective = base
+    eff_price = None
+    if coupon_dict.get("original_price"):
+        eff_price = round(coupon_dict["original_price"] * (1 - effective / 100), 0)
+    coupon_dict["vip_bonus_applied"] = is_vip
+    coupon_dict["effective_discount_percent"] = effective
+    coupon_dict["effective_discounted_price"] = eff_price
+    return coupon_dict
 
 
 # ---------- App ----------
@@ -140,13 +166,15 @@ async def register(body: RegisterRequest, response: Response):
         "name": body.name.strip(),
         "password_hash": hash_password(body.password),
         "role": "user",
+        "is_vip": False,
+        "shared_count": 0,
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     await db.users.insert_one(user_doc)
     access = create_access_token(user_id, email)
     refresh = create_refresh_token(user_id)
     set_auth_cookies(response, access, refresh)
-    return UserOut(id=user_id, email=email, name=body.name.strip(), role="user")
+    return UserOut(id=user_id, email=email, name=body.name.strip(), role="user", is_vip=False, shared_count=0)
 
 @api.post("/auth/login", response_model=UserOut)
 async def login(body: LoginRequest, response: Response):
@@ -157,7 +185,12 @@ async def login(body: LoginRequest, response: Response):
     access = create_access_token(user["id"], email)
     refresh = create_refresh_token(user["id"])
     set_auth_cookies(response, access, refresh)
-    return UserOut(id=user["id"], email=email, name=user["name"], role=user.get("role", "user"))
+    return UserOut(
+        id=user["id"], email=email, name=user["name"],
+        role=user.get("role", "user"),
+        is_vip=bool(user.get("is_vip", False)),
+        shared_count=int(user.get("shared_count", 0)),
+    )
 
 @api.post("/auth/logout")
 async def logout(response: Response):
@@ -167,7 +200,12 @@ async def logout(response: Response):
 
 @api.get("/auth/me", response_model=UserOut)
 async def me(user: dict = Depends(get_current_user)):
-    return UserOut(id=user["id"], email=user["email"], name=user["name"], role=user.get("role", "user"))
+    return UserOut(
+        id=user["id"], email=user["email"], name=user["name"],
+        role=user.get("role", "user"),
+        is_vip=bool(user.get("is_vip", False)),
+        shared_count=int(user.get("shared_count", 0)),
+    )
 
 
 # ---------- Coupon Endpoints ----------
@@ -185,16 +223,28 @@ async def list_coupons(category: Optional[str] = None, search: Optional[str] = N
         ]
     coupons = await db.coupons.find(query, {"_id": 0}).to_list(500)
 
-    saved_ids = set()
+    saved_map = {}
+    is_vip = False
     try:
         if request is not None:
             user = await get_current_user(request)
-            saved = await db.saved_coupons.find({"user_id": user["id"]}, {"_id": 0, "coupon_id": 1}).to_list(1000)
-            saved_ids = {s["coupon_id"] for s in saved}
+            is_vip = user.get("is_vip", False)
+            saved = await db.saved_coupons.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
+            saved_map = {s["coupon_id"]: s for s in saved}
     except HTTPException:
         pass
 
-    return [CouponOut(**c, is_saved=(c["id"] in saved_ids)) for c in coupons]
+    out = []
+    for c in coupons:
+        c = apply_vip(c, is_vip)
+        s = saved_map.get(c["id"])
+        out.append(CouponOut(
+            **c,
+            is_saved=s is not None,
+            is_redeemed=bool(s and s.get("redeemed")),
+            redeemed_at=s.get("redeemed_at") if s else None,
+        ))
+    return out
 
 @api.get("/coupons/{coupon_id}", response_model=CouponOut)
 async def get_coupon(coupon_id: str, request: Request):
@@ -202,13 +252,21 @@ async def get_coupon(coupon_id: str, request: Request):
     if not c:
         raise HTTPException(status_code=404, detail="Kupón nenalezen")
     is_saved = False
+    is_redeemed = False
+    redeemed_at = None
+    is_vip = False
     try:
         user = await get_current_user(request)
+        is_vip = user.get("is_vip", False)
         existing = await db.saved_coupons.find_one({"user_id": user["id"], "coupon_id": coupon_id})
-        is_saved = existing is not None
+        if existing:
+            is_saved = True
+            is_redeemed = bool(existing.get("redeemed"))
+            redeemed_at = existing.get("redeemed_at")
     except HTTPException:
         pass
-    return CouponOut(**c, is_saved=is_saved)
+    c = apply_vip(c, is_vip)
+    return CouponOut(**c, is_saved=is_saved, is_redeemed=is_redeemed, redeemed_at=redeemed_at)
 
 @api.post("/coupons/{coupon_id}/save")
 async def save_coupon(coupon_id: str, user: dict = Depends(get_current_user)):
@@ -232,12 +290,131 @@ async def unsave_coupon(coupon_id: str, user: dict = Depends(get_current_user)):
 
 @api.get("/me/saved-coupons", response_model=List[CouponOut])
 async def get_my_coupons(user: dict = Depends(get_current_user)):
+    is_vip = user.get("is_vip", False)
     saved = await db.saved_coupons.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
     ids = [s["coupon_id"] for s in saved]
     if not ids:
         return []
+    saved_map = {s["coupon_id"]: s for s in saved}
     coupons = await db.coupons.find({"id": {"$in": ids}}, {"_id": 0}).to_list(1000)
-    return [CouponOut(**c, is_saved=True) for c in coupons]
+    out = []
+    for c in coupons:
+        c = apply_vip(c, is_vip)
+        s = saved_map.get(c["id"], {})
+        out.append(CouponOut(
+            **c, is_saved=True,
+            is_redeemed=bool(s.get("redeemed")),
+            redeemed_at=s.get("redeemed_at"),
+        ))
+    return out
+
+
+# ---------- Share + VIP ----------
+
+@api.post("/share/track")
+async def track_share(user: dict = Depends(get_current_user)):
+    user_doc = await db.users.find_one({"id": user["id"]})
+    became_vip = False
+    if user_doc and not user_doc.get("is_vip"):
+        became_vip = True
+        await db.users.update_one(
+            {"id": user["id"]},
+            {"$set": {"is_vip": True, "vip_since": datetime.now(timezone.utc).isoformat()}, "$inc": {"shared_count": 1}},
+        )
+    else:
+        await db.users.update_one({"id": user["id"]}, {"$inc": {"shared_count": 1}})
+    fresh = await db.users.find_one({"id": user["id"]})
+    return {
+        "ok": True,
+        "became_vip": became_vip,
+        "is_vip": fresh.get("is_vip", False),
+        "shared_count": fresh.get("shared_count", 0),
+    }
+
+
+# ---------- Redemption ----------
+
+@api.post("/coupons/{coupon_id}/redeem")
+async def redeem_coupon(coupon_id: str, user: dict = Depends(get_current_user)):
+    c = await db.coupons.find_one({"id": coupon_id}, {"_id": 0})
+    if not c:
+        raise HTTPException(status_code=404, detail="Kupón nenalezen")
+    now_iso = datetime.now(timezone.utc).isoformat()
+    # Ensure saved record exists, then mark redeemed
+    await db.saved_coupons.update_one(
+        {"user_id": user["id"], "coupon_id": coupon_id},
+        {"$setOnInsert": {"saved_at": now_iso},
+         "$set": {"redeemed": True, "redeemed_at": now_iso}},
+        upsert=True,
+    )
+    # Append to redemptions history (append-only)
+    await db.redemptions.insert_one({
+        "id": str(uuid.uuid4()),
+        "user_id": user["id"],
+        "coupon_id": coupon_id,
+        "redeemed_at": now_iso,
+        "discount_at_redeem": c["discount_percent"],
+    })
+    return {"ok": True, "redeemed_at": now_iso}
+
+
+@api.get("/me/redemptions")
+async def get_my_redemptions(user: dict = Depends(get_current_user)):
+    is_vip = user.get("is_vip", False)
+    redemptions = await db.redemptions.find({"user_id": user["id"]}, {"_id": 0}).sort("redeemed_at", -1).to_list(500)
+    coupon_ids = [r["coupon_id"] for r in redemptions]
+    coupons = {c["id"]: c for c in await db.coupons.find({"id": {"$in": coupon_ids}}, {"_id": 0}).to_list(1000)}
+    out = []
+    for r in redemptions:
+        c = coupons.get(r["coupon_id"])
+        if not c:
+            continue
+        c2 = apply_vip(dict(c), is_vip)
+        out.append({
+            "redemption_id": r["id"],
+            "redeemed_at": r["redeemed_at"],
+            "coupon": c2,
+        })
+    return out
+
+
+# ---------- Notifications (computed) ----------
+
+@api.get("/me/notifications")
+async def get_notifications(user: dict = Depends(get_current_user)):
+    saved = await db.saved_coupons.find(
+        {"user_id": user["id"], "redeemed": {"$ne": True}}, {"_id": 0}
+    ).to_list(1000)
+    if not saved:
+        return []
+    ids = [s["coupon_id"] for s in saved]
+    coupons = await db.coupons.find({"id": {"$in": ids}}, {"_id": 0}).to_list(1000)
+    now = datetime.now(timezone.utc)
+    soon_window = now + timedelta(hours=24)
+    notifications = []
+    for c in coupons:
+        try:
+            exp = datetime.fromisoformat(c["expires_at"])
+        except Exception:
+            continue
+        if exp <= now:
+            notifications.append({
+                "type": "expired",
+                "coupon_id": c["id"],
+                "title": c["title"],
+                "merchant": c["merchant"],
+                "expires_at": c["expires_at"],
+            })
+        elif exp <= soon_window:
+            notifications.append({
+                "type": "expiring_soon",
+                "coupon_id": c["id"],
+                "title": c["title"],
+                "merchant": c["merchant"],
+                "expires_at": c["expires_at"],
+            })
+    notifications.sort(key=lambda x: x["expires_at"])
+    return notifications
 
 
 @api.get("/categories")
@@ -276,160 +453,199 @@ logger = logging.getLogger(__name__)
 
 SEED_COUPONS = [
     {
-        "title": "30% sleva na celé menu",
-        "description": "Užijte si vynikající gurmánský zážitek se slevou 30 % na všechna jídla v restauraci Bistro Modrá. Platí na celou objednávku včetně dezertů.",
-        "merchant": "Bistro Modrá",
+        "title": "Big Mac menu 30% sleva",
+        "description": "Klasické Big Mac menu (Big Mac, hranolky, nápoj) v restauracích McDonald's se slevou 30 % po naskenování QR kódu na pokladně.",
+        "merchant": "McDonald's",
         "category": "Jídlo",
         "discount_percent": 30,
-        "code": "BISTRO30",
-        "original_price": 1200,
-        "discounted_price": 840,
-        "image_url": "https://images.pexels.com/photos/4180049/pexels-photo-4180049.jpeg?auto=compress&cs=tinysrgb&dpr=2&h=650&w=940",
+        "code": "MCDBIGMAC30",
+        "original_price": 199,
+        "discounted_price": 139,
+        "image_url": "https://images.unsplash.com/photo-1568901346375-23c9450c58cd?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 6,
         "featured": True,
     },
     {
-        "title": "Sleva 50 % na podzimní kolekci",
-        "description": "Vybavte se na sezónu se slevou 50 % na všechny kabáty a svetry z nové kolekce.",
-        "merchant": "Móda Praha",
+        "title": "ZARA podzimní bunda -50 %",
+        "description": "Dámská i pánská přechodová bunda ze ZARA z nové podzimní kolekce se slevou 50 %. Platí online i v prodejnách.",
+        "merchant": "ZARA",
         "category": "Móda",
         "discount_percent": 50,
-        "code": "PODZIM50",
-        "original_price": 3000,
-        "discounted_price": 1500,
-        "image_url": "https://images.unsplash.com/photo-1532453288672-3a27e9be9efd?crop=entropy&cs=srgb&fm=jpg&ixid=M3w4NjA1NzR8MHwxfHNlYXJjaHwyfHxtb2Rlcm4lMjBmYXNoaW9uJTIwY2xvdGhpbmd8ZW58MHx8fHwxNzgyNzU3NDU2fDA&ixlib=rb-4.1.0&q=85",
+        "code": "ZARAPODZIM50",
+        "original_price": 2999,
+        "discounted_price": 1499,
+        "image_url": "https://images.unsplash.com/photo-1551488831-00ddcb6c6bd3?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 48,
         "featured": True,
     },
     {
-        "title": "Bezdrátová sluchátka -25 %",
-        "description": "Špičkový zvuk s aktivním potlačením hluku. Sleva 25 % po zadání kódu.",
-        "merchant": "TechShop",
+        "title": "Samsung Galaxy Buds3 Pro -25 %",
+        "description": "Špičková bezdrátová sluchátka Samsung Galaxy Buds3 Pro s aktivním potlačením hluku a 360° zvukem. Sleva 25 % po zadání kódu na alza.cz.",
+        "merchant": "Alza.cz",
         "category": "Elektronika",
         "discount_percent": 25,
-        "code": "SOUND25",
-        "original_price": 4990,
-        "discounted_price": 3742,
-        "image_url": "https://images.unsplash.com/photo-1505740420928-5e560c06d30e?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "code": "BUDS3PRO25",
+        "original_price": 6490,
+        "discounted_price": 4868,
+        "image_url": "https://images.unsplash.com/photo-1606220945770-b5b6c2c55bf1?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 24,
         "featured": False,
     },
     {
-        "title": "Letenky do Říma za polovic",
-        "description": "Last minute letenky Praha–Řím se slevou 50 %. Limitovaná nabídka.",
-        "merchant": "FlyEasy",
+        "title": "Letenky Praha → Řím za polovic",
+        "description": "Last minute letenky Smartwings na trase Praha–Řím Fiumicino se slevou 50 %. Platí pro odlety v následujících 30 dnech.",
+        "merchant": "Smartwings",
         "category": "Cestování",
         "discount_percent": 50,
-        "code": "ROMA50",
-        "original_price": 6000,
-        "discounted_price": 3000,
-        "image_url": "https://images.unsplash.com/photo-1552832230-c0197dd311b5?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "code": "SMARTROMA50",
+        "original_price": 5990,
+        "discounted_price": 2995,
+        "image_url": "https://images.unsplash.com/photo-1436491865332-7a61a109cc05?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 12,
         "featured": True,
     },
     {
-        "title": "2+1 vstupenka do kina",
-        "description": "Vezměte přítele zdarma. Při zakoupení dvou vstupenek získáte třetí jako bonus.",
+        "title": "Dune: Part Three — 2+1 vstupenka",
+        "description": "Premiéra Dune: Part Three v CineStar. Koupíte dvě vstupenky a třetí dostanete zdarma. Platí na IMAX i klasické projekce.",
         "merchant": "CineStar",
         "category": "Zábava",
         "discount_percent": 33,
-        "code": "KINO21",
+        "code": "DUNE3CSTAR",
         "original_price": 450,
         "discounted_price": 300,
-        "image_url": "https://images.unsplash.com/photo-1489599849927-2ee91cede3ba?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "image_url": "https://images.unsplash.com/photo-1517604931442-7e0c8ed2963c?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 72,
         "featured": False,
     },
     {
-        "title": "Kosmetické ošetření -40 %",
-        "description": "Hloubkové čištění pleti a hydratační maska se slevou 40 %.",
-        "merchant": "Beauty Studio Anna",
+        "title": "Notino vůně Dior Sauvage -40 %",
+        "description": "Pánská vůně Dior Sauvage EDP 100 ml na Notino.cz se slevou 40 % po zadání kódu na pokladně.",
+        "merchant": "Notino",
         "category": "Krása",
         "discount_percent": 40,
-        "code": "GLOW40",
-        "original_price": 1800,
-        "discounted_price": 1080,
-        "image_url": "https://images.unsplash.com/photo-1487412947147-5cebf100ffc2?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "code": "DIORSAUV40",
+        "original_price": 3290,
+        "discounted_price": 1974,
+        "image_url": "https://images.unsplash.com/photo-1541643600914-78b084683601?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 96,
         "featured": False,
     },
     {
-        "title": "Členství fitness -3 měsíce zdarma",
-        "description": "Při ročním členství získáte 3 měsíce navíc. Zahrnuje skupinové lekce.",
-        "merchant": "FitZone",
+        "title": "Nike Pegasus 41 -35 %",
+        "description": "Pánské i dámské běžecké boty Nike Pegasus 41 se slevou 35 %. Platí v prodejnách Sportisimo a na sportisimo.cz.",
+        "merchant": "Sportisimo",
         "category": "Sport",
-        "discount_percent": 25,
-        "code": "FIT3M",
-        "original_price": 12000,
-        "discounted_price": 9000,
-        "image_url": "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
-        "hours": 120,
+        "discount_percent": 35,
+        "code": "NIKEPEGA35",
+        "original_price": 3699,
+        "discounted_price": 2404,
+        "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "hours": 18,
         "featured": False,
     },
     {
-        "title": "Káva a dezert za 99 Kč",
-        "description": "Akční kombo: jakákoliv káva a dezert dle výběru za zvýhodněnou cenu 99 Kč.",
-        "merchant": "Café Lumière",
+        "title": "Starbucks káva + croissant za 99 Kč",
+        "description": "Jakákoliv velikost kávy a čerstvý croissant v provozovnách Starbucks za zvýhodněnou cenu 99 Kč.",
+        "merchant": "Starbucks",
         "category": "Jídlo",
         "discount_percent": 45,
-        "code": "CAFE99",
-        "original_price": 180,
+        "code": "STARBUCKS99",
+        "original_price": 179,
         "discounted_price": 99,
         "image_url": "https://images.unsplash.com/photo-1509042239860-f550ce710b93?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 3,
         "featured": True,
     },
     {
-        "title": "Smart TV 55\" -20 %",
-        "description": "Ultra HD televize s HDR a smart funkcemi se slevou 20 %.",
-        "merchant": "TechShop",
+        "title": "Samsung Smart TV 55\" QLED -20 %",
+        "description": "Televize Samsung 55QE65Q60D 4K QLED se slevou 20 % na Datart.cz. HDR, Tizen OS a Bixby asistent.",
+        "merchant": "Datart",
         "category": "Elektronika",
         "discount_percent": 20,
-        "code": "TV20",
-        "original_price": 18000,
-        "discounted_price": 14400,
+        "code": "SAMQE65D20",
+        "original_price": 22990,
+        "discounted_price": 18392,
         "image_url": "https://images.unsplash.com/photo-1593359677879-a4bb92f829d1?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 36,
         "featured": False,
     },
     {
-        "title": "Sportovní obuv -35 %",
-        "description": "Běžecké boty od předních značek se slevou 35 %.",
-        "merchant": "RunStore",
-        "category": "Sport",
-        "discount_percent": 35,
-        "code": "RUN35",
-        "original_price": 2800,
-        "discounted_price": 1820,
-        "image_url": "https://images.unsplash.com/photo-1542291026-7eec264c27ff?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
-        "hours": 18,
-        "featured": False,
+        "title": "Niceboy ORYX e10 koloběžka -30 %",
+        "description": "Elektrická koloběžka Niceboy ORYX e10 sport s dojezdem 25 km. Sleva 30 % na niceboy.com.",
+        "merchant": "Niceboy",
+        "category": "Elektronika",
+        "discount_percent": 30,
+        "code": "NICEORYX30",
+        "original_price": 11990,
+        "discounted_price": 8393,
+        "image_url": "https://images.unsplash.com/photo-1604868189265-219ba7bf7ea3?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "hours": 14,
+        "featured": True,
     },
     {
-        "title": "Víkend v lázních -30 %",
-        "description": "Dvoudenní wellness pobyt pro dva s plnou penzí.",
-        "merchant": "Spa Resort Karlovy Vary",
+        "title": "Wellness Karlovy Vary -30 %",
+        "description": "Dvoudenní wellness pobyt pro dva v Spa Resort Sanssouci Karlovy Vary s polopenzí a vstupem do bazénu se slevou 30 %.",
+        "merchant": "Spa Resort Sanssouci",
         "category": "Cestování",
         "discount_percent": 30,
-        "code": "SPA30",
-        "original_price": 8000,
-        "discounted_price": 5600,
+        "code": "SANSSOUCI30",
+        "original_price": 8900,
+        "discounted_price": 6230,
         "image_url": "https://images.unsplash.com/photo-1540555700478-4be289fbecef?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 60,
         "featured": False,
     },
     {
-        "title": "Make-up sada -50 %",
-        "description": "Kompletní make-up sada od prémiové značky se slevou 50 %.",
-        "merchant": "Beauty Box",
+        "title": "Sephora make-up sada Maybelline -50 %",
+        "description": "Kompletní make-up sada Maybelline New York (řasenka, rtěnka, oční stíny) v prodejnách Sephora se slevou 50 %.",
+        "merchant": "Sephora",
         "category": "Krása",
         "discount_percent": 50,
-        "code": "BEAUTY50",
-        "original_price": 2400,
-        "discounted_price": 1200,
+        "code": "SEPHMAYB50",
+        "original_price": 1990,
+        "discounted_price": 995,
         "image_url": "https://images.unsplash.com/photo-1522335789203-aaa2f24c4b65?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
         "hours": 8,
         "featured": True,
+    },
+    {
+        "title": "Avatar 3: Fire and Ash — vstupenka",
+        "description": "Premiéra Avatar 3 v Cinema City. Sleva 30 % na vstupenku na 3D projekce v týdnu po premiéře.",
+        "merchant": "Cinema City",
+        "category": "Zábava",
+        "discount_percent": 30,
+        "code": "AVATAR3CC",
+        "original_price": 290,
+        "discounted_price": 203,
+        "image_url": "https://images.unsplash.com/photo-1478720568477-152d9b164e26?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "hours": 50,
+        "featured": False,
+    },
+    {
+        "title": "Adidas Samba OG -30 %",
+        "description": "Kultovní tenisky Adidas Samba OG (černá/bílá) v prodejnách Footshop a na footshop.cz se slevou 30 %.",
+        "merchant": "Footshop",
+        "category": "Móda",
+        "discount_percent": 30,
+        "code": "SAMBAOG30",
+        "original_price": 2790,
+        "discounted_price": 1953,
+        "image_url": "https://images.unsplash.com/photo-1600185365926-3a2ce3cdb9eb?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "hours": 30,
+        "featured": False,
+    },
+    {
+        "title": "FitZone členství -25 %",
+        "description": "Roční členství ve FitZone se slevou 25 %. Zahrnuje neomezený vstup, skupinové lekce a 1 osobní trenér měsíčně.",
+        "merchant": "FitZone",
+        "category": "Sport",
+        "discount_percent": 25,
+        "code": "FITZONE25",
+        "original_price": 11990,
+        "discounted_price": 8993,
+        "image_url": "https://images.unsplash.com/photo-1571902943202-507ec2618e8f?crop=entropy&cs=srgb&fm=jpg&q=85&w=1200",
+        "hours": 120,
+        "featured": False,
     },
 ]
 
@@ -440,6 +656,7 @@ async def startup():
     await db.users.create_index("email", unique=True)
     await db.coupons.create_index("id", unique=True)
     await db.saved_coupons.create_index([("user_id", 1), ("coupon_id", 1)], unique=True)
+    await db.redemptions.create_index([("user_id", 1), ("redeemed_at", -1)])
 
     # seed admin
     admin_email = os.environ.get("ADMIN_EMAIL", "admin@kupony.cz")

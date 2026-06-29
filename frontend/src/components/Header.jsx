@@ -1,7 +1,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
-import { LogOut, User, Ticket, Zap } from "lucide-react";
+import { LogOut, User, Ticket, Zap, Crown, History } from "lucide-react";
 import { Button } from "./ui/button";
+import NotificationBell from "./NotificationBell";
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -28,6 +29,12 @@ export default function Header() {
         <nav className="flex items-center gap-2">
           {user ? (
             <>
+              {user.is_vip && (
+                <span data-testid="vip-badge-header" className="hidden md:inline-flex items-center gap-1.5 bg-black text-[#FFD600] brutal-border px-3 py-1.5 rounded-full text-xs font-bold uppercase tracking-widest">
+                  <Crown className="w-3.5 h-3.5" /> VIP +10 %
+                </span>
+              )}
+              <NotificationBell />
               <Button
                 variant="ghost"
                 onClick={() => navigate("/moje-kupony")}
@@ -47,10 +54,20 @@ export default function Header() {
                   </button>
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="brutal-border brutal-shadow rounded-xl bg-white">
-                  <DropdownMenuLabel>{user.name || user.email}</DropdownMenuLabel>
+                  <DropdownMenuLabel>
+                    <div>{user.name || user.email}</div>
+                    {user.is_vip && (
+                      <div className="text-[10px] uppercase tracking-widest text-[#FF2A2A] font-bold flex items-center gap-1 mt-0.5">
+                        <Crown className="w-3 h-3" /> VIP člen
+                      </div>
+                    )}
+                  </DropdownMenuLabel>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem data-testid="menu-my-coupons" onClick={() => navigate("/moje-kupony")} className="cursor-pointer">
                     <Ticket className="w-4 h-4 mr-2" /> Moje kupóny
+                  </DropdownMenuItem>
+                  <DropdownMenuItem data-testid="menu-history" onClick={() => navigate("/historie")} className="cursor-pointer">
+                    <History className="w-4 h-4 mr-2" /> Historie uplatnění
                   </DropdownMenuItem>
                   <DropdownMenuItem data-testid="menu-logout" onClick={async () => { await logout(); navigate("/"); }} className="cursor-pointer">
                     <LogOut className="w-4 h-4 mr-2" /> Odhlásit se

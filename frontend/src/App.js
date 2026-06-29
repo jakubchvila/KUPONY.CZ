@@ -9,6 +9,7 @@ import CouponDetailPage from "./pages/CouponDetailPage";
 import LoginPage from "./pages/LoginPage";
 import RegisterPage from "./pages/RegisterPage";
 import MyCouponsPage from "./pages/MyCouponsPage";
+import HistoryPage from "./pages/HistoryPage";
 
 function Footer() {
   return (
@@ -32,14 +33,8 @@ function App() {
             <Route path="/kupon/:id" element={<CouponDetailPage />} />
             <Route path="/prihlaseni" element={<LoginPage />} />
             <Route path="/registrace" element={<RegisterPage />} />
-            <Route
-              path="/moje-kupony"
-              element={
-                <ProtectedRoute>
-                  <MyCouponsPage />
-                </ProtectedRoute>
-              }
-            />
+            <Route path="/moje-kupony" element={<ProtectedRoute><MyCouponsPage /></ProtectedRoute>} />
+            <Route path="/historie" element={<ProtectedRoute><HistoryPage /></ProtectedRoute>} />
             <Route path="*" element={<MarketplacePage />} />
           </Routes>
           <Footer />

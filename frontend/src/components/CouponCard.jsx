@@ -52,8 +52,13 @@ export default function CouponCard({ coupon, onSavedChange }) {
         />
         <div className="absolute top-3 left-3 bg-[#FFD600] text-black brutal-border font-bold px-3 py-1 text-sm rounded-full inline-flex items-center gap-1">
           <Flame className="w-3.5 h-3.5" />
-          -{coupon.discount_percent}%
+          -{coupon.effective_discount_percent || coupon.discount_percent}%
         </div>
+        {coupon.is_redeemed && (
+          <div data-testid={`redeemed-badge-${coupon.id}`} className="absolute inset-x-0 bottom-0 bg-emerald-500 text-white text-center text-[10px] uppercase font-bold tracking-widest py-1">
+            ✓ Uplatněno
+          </div>
+        )}
         <button
           onClick={toggleSave}
           disabled={busy}
@@ -77,8 +82,11 @@ export default function CouponCard({ coupon, onSavedChange }) {
           {coupon.original_price && (
             <span className="text-sm line-through text-zinc-400 font-mono">{coupon.original_price} Kč</span>
           )}
-          {coupon.discounted_price && (
-            <span className="text-lg font-bold font-mono">{coupon.discounted_price} Kč</span>
+          {(coupon.effective_discounted_price ?? coupon.discounted_price) && (
+            <span className="text-lg font-bold font-mono">{coupon.effective_discounted_price ?? coupon.discounted_price} Kč</span>
+          )}
+          {coupon.vip_bonus_applied && (
+            <span className="ml-auto text-[10px] font-bold uppercase tracking-widest bg-black text-[#FFD600] brutal-border px-2 py-0.5 rounded-full">VIP</span>
           )}
         </div>
 
