@@ -1,0 +1,30 @@
+{
+  "summary": "Frontend regression after refactor (useCallback/useMemo/keys/console.debug). All critical flows pass with no behavior change. Discovered correct testids: vip-badge-header, notifications-bell, user-menu-btn, menu-logout, detail-share-btn, detail-save-btn, reveal-qr-btn, copy-code-btn, redeem-btn.",
+  "tested_scope": ["frontend", "auth", "integration"],
+  "passed": [
+    "Anonymous marketplace loads 15 coupons",
+    "Admin marketplace loads 14 coupons (1 already redeemed in prior runs, as expected)",
+    "Category filter Elektronika narrows to 3 coupons",
+    "Search input accepts and re-filters list",
+    "Login admin@kupony.cz/admin123 succeeds; redirects home",
+    "Header shows vip-badge-header (VIP +10%) and notifications-bell after login",
+    "Auth survives page refresh (VIP badge still present)",
+    "Coupon detail: VIP-adjusted price visible (-48% incl. VIP bonus, '83 Kč' vs original 159 Kč)",
+    "detail-share-btn triggers POST /api/share/track -> 200 {ok:true, became_vip:false, is_vip:true, shared_count:3}; toast 'Kupón uplatněn' appears",
+    "reveal-qr-btn reveals QR code image",
+    "copy-code-btn copies code (MCDBIGMAC30 shown)",
+    "detail-save-btn toggles save state",
+    "redeem-btn transitions to redeemed-info state ('Uplatněno 29.6.2026' + UPLATNĚNO overlay); redeem-btn removed",
+    "/historie shows history-list with 1 item for admin",
+    "/moje-kupony shows 1 saved card and redeemed-badge-{id}",
+    "ProtectedRoute: after logout, /historie and /moje-kupony correctly redirect to /prihlaseni",
+    "No unexpected console errors. Only acceptable console.debug 'auth refresh failed 401' from AuthContext for anonymous refresh attempts (per spec)",
+    "No React 'missing dependency' warnings observed for the refactored components"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "not tested (skipped per request)", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Initial test report flagged a few false-negatives due to wrong selectors (vip-badge vs vip-badge-header, logout-button vs menu-logout, share-button vs detail-share-btn). After discovering correct testids in a second pass, all flows verified green. The refactor introduced no behavior regression."
+}

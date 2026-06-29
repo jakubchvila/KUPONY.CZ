@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { useParams, Link, useNavigate } from "react-router-dom";
 import { QRCodeSVG } from "qrcode.react";
 import { api } from "../lib/api";
@@ -18,7 +18,7 @@ export default function CouponDetailPage() {
   const [saved, setSaved] = useState(false);
   const [redeeming, setRedeeming] = useState(false);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await api.get(`/coupons/${id}`);
@@ -29,10 +29,9 @@ export default function CouponDetailPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [id]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { load(); }, [id, user?.is_vip]);
+  useEffect(() => { load(); }, [load, user?.is_vip]);
 
   const handleCopy = async () => {
     if (!coupon) return;
@@ -77,6 +76,7 @@ export default function CouponDetailPage() {
     } catch (e) {
       // user cancelled — still don't grant bonus
       if (e && e.name === "AbortError") return;
+      console.debug("share failed", e?.message);
     }
     // Track share & promote to VIP
     try {
@@ -88,7 +88,9 @@ export default function CouponDetailPage() {
       }
       await refresh();
       await load();
-    } catch {}
+    } catch (e) {
+      console.debug("share/track failed", e?.message);
+    }
   };
 
   const handleRedeem = async () => {

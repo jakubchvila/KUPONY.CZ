@@ -22,6 +22,10 @@ function Footer() {
   );
 }
 
+const TOASTER_OPTIONS = {
+  className: "brutal-border brutal-shadow rounded-lg bg-white font-bold",
+};
+
 function App() {
   return (
     <div className="App">
@@ -38,12 +42,7 @@ function App() {
             <Route path="*" element={<MarketplacePage />} />
           </Routes>
           <Footer />
-          <Toaster
-            position="top-right"
-            toastOptions={{
-              className: "brutal-border brutal-shadow rounded-lg bg-white font-bold",
-            }}
-          />
+          <Toaster position="top-right" toastOptions={TOASTER_OPTIONS} />
         </AuthProvider>
       </BrowserRouter>
     </div>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import CouponCard from "../components/CouponCard";
@@ -8,7 +8,7 @@ export default function MyCouponsPage() {
   const [coupons, setCoupons] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await api.get("/me/saved-coupons");
@@ -18,9 +18,9 @@ export default function MyCouponsPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -44,7 +44,7 @@ export default function MyCouponsPage() {
       {loading ? (
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
           {Array.from({ length: 4 }).map((_, i) => (
-            <div key={i} className="h-80 brutal-border rounded-xl bg-zinc-100 animate-pulse" />
+            <div key={`sk-${i}`} className="h-80 brutal-border rounded-xl bg-zinc-100 animate-pulse" />
           ))}
         </div>
       ) : coupons.length === 0 ? (

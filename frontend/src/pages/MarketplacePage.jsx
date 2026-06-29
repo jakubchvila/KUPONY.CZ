@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { api } from "../lib/api";
 import CouponCard from "../components/CouponCard";
 import { Search, Flame, Sparkles, UtensilsCrossed, Shirt, Laptop, Plane, Ticket, Dumbbell, ArrowRight } from "lucide-react";
@@ -23,7 +23,7 @@ export default function MarketplacePage() {
   const [search, setSearch] = useState("");
   const [searchTerm, setSearchTerm] = useState("");
 
-  const fetchCoupons = async () => {
+  const fetchCoupons = useCallback(async () => {
     setLoading(true);
     try {
       const params = {};
@@ -36,10 +36,9 @@ export default function MarketplacePage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [category, searchTerm]);
 
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  useEffect(() => { fetchCoupons(); }, [category, searchTerm]);
+  useEffect(() => { fetchCoupons(); }, [fetchCoupons]);
 
   const categories = ["Vše", "Jídlo", "Móda", "Elektronika", "Cestování", "Zábava", "Krása", "Sport"];
   const featured = coupons.filter((c) => c.featured).slice(0, 4);
@@ -50,9 +49,9 @@ export default function MarketplacePage() {
       <div className="bg-[#FFD600] border-b-2 border-black overflow-hidden">
         <div className="flex animate-marquee whitespace-nowrap py-2 font-mono text-xs font-bold uppercase tracking-widest">
           {Array.from({ length: 2 }).map((_, i) => (
-            <div key={i} className="flex shrink-0">
-              {["Bleskové slevy", "Časově omezeno", "Nové kupóny denně", "Až -70 % na nákupy", "Ulovte slevu hned"].map((s, j) => (
-                <span key={j} className="px-8 flex items-center gap-3">
+            <div key={`mq-${i}`} className="flex shrink-0">
+              {["Bleskové slevy", "Časově omezeno", "Nové kupóny denně", "Až -70 % na nákupy", "Ulovte slevu hned"].map((s) => (
+                <span key={s} className="px-8 flex items-center gap-3">
                   <Flame className="w-4 h-4" />{s} <span className="opacity-40">★</span>
                 </span>
               ))}
@@ -171,7 +170,7 @@ export default function MarketplacePage() {
         {loading ? (
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6" data-testid="coupons-loading">
             {Array.from({ length: 8 }).map((_, i) => (
-              <div key={i} className="h-80 brutal-border rounded-xl bg-zinc-100 animate-pulse" />
+              <div key={`sk-${i}`} className="h-80 brutal-border rounded-xl bg-zinc-100 animate-pulse" />
             ))}
           </div>
         ) : coupons.length === 0 ? (

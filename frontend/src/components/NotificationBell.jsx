@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import { Bell, Clock, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
@@ -19,7 +19,7 @@ export default function NotificationBell() {
   const [items, setItems] = useState([]);
   const ref = useRef(null);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     if (!user) return;
     try {
       const { data } = await api.get("/me/notifications");
@@ -27,9 +27,9 @@ export default function NotificationBell() {
     } catch {
       setItems([]);
     }
-  };
+  }, [user]);
 
-  useEffect(() => { load(); /* eslint-disable-next-line */ }, [user]);
+  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     const onClickOutside = (e) => {

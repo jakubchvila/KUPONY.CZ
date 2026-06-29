@@ -12,7 +12,8 @@ export default function ProtectedRoute({ children }) {
     );
   }
   if (!user) {
-    return <Navigate to="/prihlaseni" state={{ from: location.pathname }} replace />;
+    const navState = { from: location.pathname };
+    return <Navigate to="/prihlaseni" state={navState} replace />;
   }
   return children;
 }

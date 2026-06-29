@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../lib/api";
 import { History, ArrowRight, CheckCircle2 } from "lucide-react";
@@ -7,7 +7,7 @@ export default function HistoryPage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const load = async () => {
+  const load = useCallback(async () => {
     setLoading(true);
     try {
       const { data } = await api.get("/me/redemptions");
@@ -17,9 +17,9 @@ export default function HistoryPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  useEffect(() => { load(); }, []);
+  useEffect(() => { load(); }, [load]);
 
   return (
     <div className="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-12">
@@ -38,7 +38,7 @@ export default function HistoryPage() {
 
       {loading ? (
         <div className="space-y-3">
-          {Array.from({ length: 3 }).map((_, i) => <div key={i} className="h-24 bg-zinc-100 brutal-border rounded-xl animate-pulse" />)}
+          {Array.from({ length: 3 }).map((_, i) => <div key={`sk-${i}`} className="h-24 bg-zinc-100 brutal-border rounded-xl animate-pulse" />)}
         </div>
       ) : items.length === 0 ? (
         <div data-testid="history-empty" className="bg-white brutal-border brutal-shadow rounded-2xl p-12 text-center">
