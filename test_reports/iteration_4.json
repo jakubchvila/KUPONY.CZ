@@ -1,0 +1,33 @@
+{
+  "summary": "Frontend visual verification of Niceboy ORYX e10 koloběžka and Adidas Samba OG card images after iteration_4 seed update. All 15 coupon images load (naturalWidth>0). However, Niceboy card image is still WRONG — it now shows a Puma sneaker (white sneaker with visible pink Puma logo) instead of an electric scooter (koloběžka). Adidas Samba card shows a burgundy low-top suede sneaker; it does not clearly display Adidas three-stripes branding and looks more like a Vans Old Skool style shoe.",
+  "tested_scope": ["frontend"],
+  "passed": [
+    "Homepage loads and renders coupons-grid with 15 coupon cards",
+    "All 15 images in coupons-grid have naturalWidth > 0 (no broken images)",
+    "Niceboy ORYX e10 koloběžka card found with src photo-1604868189265-219ba7bf7ea3 (loads OK, 1200px)",
+    "Adidas Samba OG card found under Móda with src photo-1525966222134-fcfa99b8ae77 (loads OK, 1200px)",
+    "Category filters (Elektronika, Móda) functional"
+  ],
+  "failed": [
+    {
+      "area": "Seed image — Niceboy",
+      "issue": "Niceboy ORYX e10 koloběžka card image is a PUMA SNEAKER (white sneaker with pink Puma logo clearly visible), NOT an electric scooter. The new Unsplash photo ID '1604868189265-219ba7bf7ea3' resolves to a Puma shoe, not a koloběžka. Visible both in the 'Nejžhavější' hero card and in the Elektronika category grid.",
+      "evidence": "Screenshot of Elektronika filter view shows Niceboy card with Puma sneaker; hero card top-right also displays 'Niceboy ORYX e10 koloběžka -30%' with the same Puma sneaker image.",
+      "priority": "HIGH"
+    },
+    {
+      "area": "Seed image — Adidas Samba",
+      "issue": "Adidas Samba OG card image is a burgundy/red low-top suede sneaker on an orange background. It does not clearly show Adidas three-stripes branding and the visible side stripe looks more like a Vans Old Skool than an Adidas Samba. User specifically asked for an Adidas-style retro sneaker; current image is ambiguous at best and not clearly Adidas Samba.",
+      "evidence": "Screenshot of Móda filter shows the Adidas Samba OG card with a burgundy sneaker that lacks the iconic Samba three-stripes look.",
+      "priority": "MEDIUM"
+    }
+  ],
+  "action_items": [
+    "Replace SEED_COUPONS Niceboy image_url with an actual electric scooter (koloběžka) photo — '1604868189265-219ba7bf7ea3' is a Puma sneaker, not a scooter. Recommend verifying the Unsplash photo content before seeding, or self-host the asset.",
+    "Replace SEED_COUPONS Adidas Samba image_url with a photo that clearly shows an Adidas Samba (three-stripes, classic black/white or gum sole). Current photo '1525966222134-fcfa99b8ae77' is not visibly Adidas. Consider self-hosting or using a verified Adidas product image.",
+    "Reseed DB after image_url updates."
+  ],
+  "success_rate": {"backend": "n/a (skipped)", "frontend": "60%"},
+  "retest_needed": true,
+  "full_testing_deferred": true
+}
