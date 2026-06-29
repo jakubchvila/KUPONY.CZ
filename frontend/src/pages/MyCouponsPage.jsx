@@ -30,7 +30,10 @@ export default function MyCouponsPage() {
             <Ticket className="w-3.5 h-3.5" /> Vaše peněženka
           </p>
           <h1 className="font-display text-5xl font-extrabold tracking-tighter uppercase mt-2">Moje kupóny</h1>
-          <p className="text-zinc-600 mt-2">{coupons.length} {coupons.length === 1 ? "uložený kupón" : "uložených kupónů"}</p>
+          <p className="text-zinc-600 mt-2">{coupons.length} {(() => {
+            if (coupons.length === 1) return "uložený kupón";
+            return "uložených kupónů";
+          })()}</p>
         </div>
         <Link
           to="/"

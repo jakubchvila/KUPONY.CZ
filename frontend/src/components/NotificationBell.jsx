@@ -3,12 +3,13 @@ import { Bell, Clock, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
 import { useAuth } from "../contexts/AuthContext";
 import { useNotifications } from "../hooks/useNotifications";
+import { MS_PER_HOUR, MS_PER_MINUTE } from "../lib/time";
 
 function timeUntil(iso) {
   const d = new Date(iso).getTime() - Date.now();
   if (d <= 0) return "vypršelo";
-  const h = Math.floor(d / 3600000);
-  const m = Math.floor((d % 3600000) / 60000);
+  const h = Math.floor(d / MS_PER_HOUR);
+  const m = Math.floor((d % MS_PER_HOUR) / MS_PER_MINUTE);
   if (h >= 1) return `za ${h}h ${m}m`;
   return `za ${m}m`;
 }

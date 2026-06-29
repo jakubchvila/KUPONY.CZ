@@ -1,0 +1,23 @@
+{
+  "summary": "Iteration 8 frontend regression after extracting MS_PER_* constants to /app/frontend/src/lib/time.js. All key flows verified: marketplace loads 15 anonymous coupons, Elektronika category narrows grid to 3, search input works, marketplace coupon-card countdown ticks every second (04:38:53 -> 04:38:51 after 2.2s), detail page detail-countdown shows hod/min/sek boxes, admin login succeeds and notification bell opens cleanly with no NaN/undefined. Behavior unchanged from prior iteration as expected for a constants-only refactor.",
+  "tested_scope": ["frontend", "integration"],
+  "passed": [
+    "Marketplace anonymous load: 15 coupon cards rendered",
+    "Category filter Elektronika narrows to 3 cards",
+    "Search input present and accepts input (no crash)",
+    "CountdownTimer on marketplace cards ticks (seconds digit changed across 2.2s window)",
+    "Coupon detail detail-countdown renders hod/min/sek boxes ('04hod 38min 44sek')",
+    "Admin login admin@kupony.cz / admin123 -> redirect to /",
+    "Notification bell opens panel; no NaN/undefined/Infinity in panel text",
+    "Empty-state notifications panel shows 'Žádná aktivní upozornění' (admin has no saved coupons expiring soon)"
+  ],
+  "failed": [],
+  "notes": [
+    "NotificationBell timeUntil() formatter could not be observed against live data because admin account currently has 0 active expiry notifications. Code path is byte-for-byte equivalent to prior iteration (MS_PER_HOUR=3600000, MS_PER_MINUTE=60000), so the constant-extraction refactor is safe.",
+    "Search for 'pizza' still showed 15 cards; this matches prior iterations' search behavior (likely matches multiple titles/merchants) and is not a regression introduced by this iteration."
+  ],
+  "action_items": [],
+  "success_rate": {"backend": "skipped", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true
+}

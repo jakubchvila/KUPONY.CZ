@@ -1,13 +1,14 @@
 import { useEffect, useState } from "react";
+import { MS_PER_DAY, MS_PER_HOUR, MS_PER_MINUTE, MS_PER_SECOND } from "../lib/time";
 
 function diff(target) {
   const now = Date.now();
   const t = new Date(target).getTime();
   let ms = Math.max(0, t - now);
-  const d = Math.floor(ms / 86400000); ms -= d * 86400000;
-  const h = Math.floor(ms / 3600000); ms -= h * 3600000;
-  const m = Math.floor(ms / 60000); ms -= m * 60000;
-  const s = Math.floor(ms / 1000);
+  const d = Math.floor(ms / MS_PER_DAY); ms -= d * MS_PER_DAY;
+  const h = Math.floor(ms / MS_PER_HOUR); ms -= h * MS_PER_HOUR;
+  const m = Math.floor(ms / MS_PER_MINUTE); ms -= m * MS_PER_MINUTE;
+  const s = Math.floor(ms / MS_PER_SECOND);
   return { d, h, m, s, expired: t <= now };
 }
 
