@@ -1,0 +1,19 @@
+{
+  "summary": "Verified the seed image URL bug fix. Backend GET /api/coupons returns 15 coupons, and HEAD requests on every image_url returned HTTP 200 with Content-Type 'image/jpeg' (0 failed). Frontend marketplace renders the [data-testid=coupons-grid] with all 15 <img> elements having naturalWidth=1200 (zero broken). Detail pages /kupon/{id} for McDonald's, Niceboy and ZARA each load with a hero image whose naturalWidth=1200. Visual sanity (screenshot) confirms McDonald's card and detail both show a burger photo (correct match).",
+  "tested_scope": ["backend", "frontend", "integration"],
+  "passed": [
+    "GET /api/coupons returns 15 coupons",
+    "All 15 image_url HEAD requests: 200 + image/jpeg (0 failures)",
+    "Marketplace renders 15 images, 0 broken (naturalWidth>0 for all)",
+    "Detail page McDonald's (Big Mac) hero image renders (nw=1200), shows burger",
+    "Detail page Niceboy ORYX e10 hero image renders (nw=1200)",
+    "Detail page ZARA podzimní bunda hero image renders (nw=1200)",
+    "Visual: McDonald's hero card shows a burger photo (matches product)"
+  ],
+  "failed": [],
+  "action_items": [],
+  "success_rate": {"backend": "100%", "frontend": "100%"},
+  "retest_needed": false,
+  "full_testing_deferred": true,
+  "notes": "Only the narrow image-URL fix scope was tested per request. Other features (VIP/share/redeem/history/notifications) were verified in iteration_2 and not re-tested."
+}
