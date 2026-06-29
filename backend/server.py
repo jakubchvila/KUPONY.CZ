@@ -224,6 +224,7 @@ async def list_coupons(category: Optional[str] = None, search: Optional[str] = N
     coupons = await db.coupons.find(query, {"_id": 0}).to_list(500)
 
     saved_map = {}
+    redeemed_ids = set()
     is_vip = False
     try:
         if request is not None:
@@ -231,11 +232,14 @@ async def list_coupons(category: Optional[str] = None, search: Optional[str] = N
             is_vip = user.get("is_vip", False)
             saved = await db.saved_coupons.find({"user_id": user["id"]}, {"_id": 0}).to_list(1000)
             saved_map = {s["coupon_id"]: s for s in saved}
+            redeemed_ids = {cid for cid, s in saved_map.items() if s.get("redeemed")}
     except HTTPException:
         pass
 
     out = []
     for c in coupons:
+        if c["id"] in redeemed_ids:
+            continue
         c = apply_vip(c, is_vip)
         s = saved_map.get(c["id"])
         out.append(CouponOut(
