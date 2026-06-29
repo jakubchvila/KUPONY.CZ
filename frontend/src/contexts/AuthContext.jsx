@@ -12,8 +12,7 @@ export const AuthProvider = ({ children }) => {
       const { data } = await api.get("/auth/me");
       setUser(data);
       return data;
-    } catch (e) {
-      console.debug("auth refresh failed", e?.response?.status);
+    } catch (_e) {
       setUser(false);
       return null;
     }
@@ -46,8 +45,8 @@ export const AuthProvider = ({ children }) => {
   const logout = useCallback(async () => {
     try {
       await api.post("/auth/logout");
-    } catch (e) {
-      console.debug("logout error (ignored)", e?.message);
+    } catch (_e) {
+      // logout errors intentionally ignored
     }
     setUser(false);
   }, []);

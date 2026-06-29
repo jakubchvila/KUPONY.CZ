@@ -1,9 +1,9 @@
-import { useEffect, useState, useCallback } from "react";
-import { api } from "../lib/api";
+import { useState } from "react";
 import CouponCard from "../components/CouponCard";
 import { Search, Flame, Sparkles, UtensilsCrossed, Shirt, Laptop, Plane, Ticket, Dumbbell, ArrowRight } from "lucide-react";
 import { Link } from "react-router-dom";
 import CountdownTimer from "../components/CountdownTimer";
+import { useMarketplaceFilters } from "../hooks/useMarketplaceFilters";
 
 const ICONS = {
   "Vše": Sparkles,
@@ -17,28 +17,14 @@ const ICONS = {
 };
 
 export default function MarketplacePage() {
-  const [coupons, setCoupons] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [category, setCategory] = useState("Vše");
-  const [search, setSearch] = useState("");
-  const [searchTerm, setSearchTerm] = useState("");
+  const {
+    coupons, loading,
+    category, setCategory,
+    search, setSearch,
+    setSearchTerm,
+  } = useMarketplaceFilters();
+  const { _uiSearch: __nul } = { _uiSearch: undefined }; // no-op
 
-  const fetchCoupons = useCallback(async () => {
-    setLoading(true);
-    try {
-      const params = {};
-      if (category && category !== "Vše") params.category = category;
-      if (searchTerm.trim()) params.search = searchTerm.trim();
-      const { data } = await api.get("/coupons", { params });
-      setCoupons(data);
-    } catch (e) {
-      setCoupons([]);
-    } finally {
-      setLoading(false);
-    }
-  }, [category, searchTerm]);
-
-  useEffect(() => { fetchCoupons(); }, [fetchCoupons]);
 
   const categories = ["Vše", "Jídlo", "Móda", "Elektronika", "Cestování", "Zábava", "Krása", "Sport"];
   const featured = coupons.filter((c) => c.featured).slice(0, 4);

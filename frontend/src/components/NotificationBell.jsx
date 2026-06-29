@@ -1,8 +1,8 @@
-import { useEffect, useRef, useState, useCallback } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Bell, Clock, AlertTriangle } from "lucide-react";
 import { Link } from "react-router-dom";
-import { api } from "../lib/api";
 import { useAuth } from "../contexts/AuthContext";
+import { useNotifications } from "../hooks/useNotifications";
 
 function timeUntil(iso) {
   const d = new Date(iso).getTime() - Date.now();
@@ -16,20 +16,8 @@ function timeUntil(iso) {
 export default function NotificationBell() {
   const { user } = useAuth();
   const [open, setOpen] = useState(false);
-  const [items, setItems] = useState([]);
+  const { items } = useNotifications(user);
   const ref = useRef(null);
-
-  const load = useCallback(async () => {
-    if (!user) return;
-    try {
-      const { data } = await api.get("/me/notifications");
-      setItems(data);
-    } catch {
-      setItems([]);
-    }
-  }, [user]);
-
-  useEffect(() => { load(); }, [load]);
 
   useEffect(() => {
     const onClickOutside = (e) => {

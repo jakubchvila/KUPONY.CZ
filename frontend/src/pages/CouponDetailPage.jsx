@@ -76,7 +76,6 @@ export default function CouponDetailPage() {
     } catch (e) {
       // user cancelled — still don't grant bonus
       if (e && e.name === "AbortError") return;
-      console.debug("share failed", e?.message);
     }
     // Track share & promote to VIP
     try {
@@ -88,8 +87,8 @@ export default function CouponDetailPage() {
       }
       await refresh();
       await load();
-    } catch (e) {
-      console.debug("share/track failed", e?.message);
+    } catch (_e) {
+      // share/track errors don't affect UX; swallow silently
     }
   };
 
